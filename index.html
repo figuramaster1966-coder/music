@@ -107,7 +107,7 @@ function render(){
   root.innerHTML=found.length?found.map(t=>{
     const title=escapeHTML(t.name);
     const audioKey=encodeURIComponent(t.name);
-    const vkAvailable=typeof t.url==='string'&&t.url.startsWith('https://vk.ru/music?');
+    const vkAvailable=typeof t.url==='string'&&/^https:\/\/(?:vk\.ru|vk\.com)\/(?:music\?|audio-?\d+_\d+(?:[/?#]|$))/i.test(t.url);
     const coverHTML=vkAvailable
       ?`<a class="art" href="${escapeHTML(t.url)}" target="_blank" rel="noopener noreferrer" aria-label="Слушать ${title} в VK"><img src="${t.cover}" alt="Обложка ${title}" loading="lazy"></a>`
       :`<button type="button" class="art art-play" data-track="${audioKey}" aria-label="Слушать ${title} здесь"><img src="${t.cover}" alt="Обложка ${title}" loading="lazy"></button>`;
