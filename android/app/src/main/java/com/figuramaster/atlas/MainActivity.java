@@ -27,7 +27,7 @@ import android.os.Environment;
 
 /**
  * FIGURAMASTER: Android window onto the published, automatically updated music atlas.
- * No credentials, no JavaScript bridge, and no assets copied from the site.
+ * Origin-restricted native playback bridge; existing download and navigation support.
  */
 public final class MainActivity extends Activity {
     private static final String HOME_URL = "https://figuramaster1966-coder.github.io/music/";
@@ -37,6 +37,7 @@ public final class MainActivity extends Activity {
     private WebView webView;
     private ProgressBar progress;
     private LinearLayout offlinePanel;
+    private AtlasPlaybackBridge playbackBridge;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -75,6 +76,7 @@ public final class MainActivity extends Activity {
 
         webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) ->
                 downloadAtlasMp3(url));
+        playbackBridge = new AtlasPlaybackBridge(this, webView);
         webView.setBackgroundColor(Color.rgb(10, 25, 20));
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -88,6 +90,7 @@ public final class MainActivity extends Activity {
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                if (playbackBridge != null) playbackBridge.pageStarted();
                 progress.setVisibility(View.VISIBLE);
                 progress.setProgress(8);
                 offlinePanel.setVisibility(View.GONE);
@@ -96,6 +99,7 @@ public final class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 progress.setVisibility(View.GONE);
+                if (playbackBridge != null) playbackBridge.pageFinished(url);
             }
 
             @Override
@@ -228,8 +232,19 @@ public final class MainActivity extends Activity {
         }
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (playbackBridge != null) playbackBridge.resume();
+    }
+
+    @Override protected void onPause() {
+        if (playbackBridge != null) playbackBridge.pause();
+        super.onPause();
+    }
+
     @Override
     protected void onDestroy() {
+        if (playbackBridge != null) playbackBridge.close();
         if (webView != null) {
             ((ViewGroup) webView.getParent()).removeView(webView);
             webView.stopLoading();
