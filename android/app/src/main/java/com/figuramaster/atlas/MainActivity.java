@@ -22,6 +22,8 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.Toast;
+import android.app.DownloadManager;
+import android.os.Environment;
 
 /**
  * FIGURAMASTER: Android window onto the published, automatically updated music atlas.
@@ -71,6 +73,8 @@ public final class MainActivity extends Activity {
         settings.setBuiltInZoomControls(false);
         settings.setDisplayZoomControls(false);
 
+        webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) ->
+                downloadAtlasMp3(url));
         webView.setBackgroundColor(Color.rgb(10, 25, 20));
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -148,6 +152,39 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 35) {
             View root = findViewById(R.id.root);
             if (root != null) root.requestApplyInsets();
+        }
+    }
+
+    // Download only MP3 files from the official atlas audio directory.
+    private void downloadAtlasMp3(String url) {
+        if (url == null) return;
+        Uri uri = Uri.parse(url);
+        String path = uri.getPath();
+        String filename = uri.getLastPathSegment();
+        if (!isInternal(uri) || uri.getPort() != -1 || filename == null
+                || !filename.matches("[A-Za-z0-9_-]+\\.mp3")
+                || !(TRUSTED_PATH_PREFIX + "audio/" + filename).equals(path)) {
+            Toast.makeText(this, "Недопустимая ссылка на MP3", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        // Android 7–9: use the existing browser rather than request storage access.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            openExternal(uri);
+            return;
+        }
+        try {
+            DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (manager == null) throw new IllegalStateException("DownloadManager unavailable");
+            DownloadManager.Request request = new DownloadManager.Request(uri)
+                    .setTitle(filename)
+                    .setDescription("FIGURAMASTER — загрузка MP3")
+                    .setMimeType("audio/mpeg")
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
+            manager.enqueue(request);
+            Toast.makeText(this, "Загрузка MP3 началась", Toast.LENGTH_SHORT).show();
+        } catch (RuntimeException error) {
+            Toast.makeText(this, "Не удалось начать загрузку MP3", Toast.LENGTH_LONG).show();
         }
     }
 
